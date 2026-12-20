@@ -120,58 +120,19 @@ info ""
 # --- dsh package boundary (in-repo, no network) ------------------------------
 info "--- dsh package boundary ---"
 
-node -e '
-const fs = require("node:fs");
-const [, packagePath, patchPath] = process.argv;
-let pkg;
-let patch;
+DSH_VERSION="$(node -e '
+const root = process.argv[1];
+const { validateDshRoutes } = require(process.argv[2]);
 try {
-    pkg = JSON.parse(fs.readFileSync(packagePath, "utf8"));
+    const route = validateDshRoutes(root);
+    console.log(route.dsh_peer_pin);
 } catch (error) {
-    console.error(`package.json does not parse as JSON: ${error.message}`);
-    process.exit(1);
+    console.error(`${error.code ?? "ROUTE_CHECK_ERROR"}: ${error.message}`);
+    process.exitCode = 1;
 }
-try {
-    patch = fs.readFileSync(patchPath, "utf8");
-} catch (error) {
-    console.error(`cordis.patch.yml is not readable: ${error.message}`);
-    process.exit(1);
-}
-if (pkg.name !== "lazydeepseek") {
-    console.error(`package name must be "lazydeepseek" (found ${JSON.stringify(pkg.name)})`);
-    process.exit(1);
-}
-if (typeof pkg.version !== "string") {
-    console.error("package version must be a string");
-    process.exit(1);
-}
-if (pkg.dsh?.bundle?.patch !== "./cordis.patch.yml") {
-    console.error("package dsh.bundle.patch must be ./cordis.patch.yml");
-    process.exit(1);
-}
-if (pkg.peerDependencies?.["@deepseek-ai/dsh"] !== "0.2.1-rc.5") {
-    console.error("peerDependencies[@deepseek-ai/dsh] must be exactly 0.2.1-rc.5");
-    process.exit(1);
-}
-for (const script of ["prepare", "preinstall", "postinstall", "install"]) {
-    if (pkg.scripts?.[script]) {
-        console.error(`install-time build script present (${script}); git-spec installs must not depend on allowBuilds`);
-        process.exit(1);
-    }
-}
-for (const needle of ["name: './lib/index.mjs'", "'@deepseek-ai/dsh-hooks-claude-code'", "id: tool-ralph"]) {
-    if (!patch.includes(needle)) {
-        console.error(`cordis.patch.yml missing expected row content: ${needle}`);
-        process.exit(1);
-    }
-}
-const servers = [...patch.matchAll(/serverName:\s*(\S+)/g)];
-if (servers.length !== 6) {
-    console.error(`expected exactly six dsh-mcp-client rows (found ${servers.length})`);
-    process.exit(1);
-}
-console.log(`package boundary: lazydeepseek@${pkg.version} (dsh key + six MCP rows verified)`);
-' "$REPO_ROOT/package.json" "$REPO_ROOT/cordis.patch.yml"
+' "$REPO_ROOT" "$PLUGIN_DIR/scripts/lifecycle/route-contract.js")" \
+    || fail "dsh package boundary validation failed."
+info "Package targets DeepSeek Harness $DSH_VERSION and declares six MCP servers."
 
 info ""
 
@@ -217,7 +178,7 @@ if [ "$(uname -s)" = "Darwin" ] && command -v pbcopy >/dev/null 2>&1; then
     fi
 fi
 info "Steps:"
-info "  1. Confirm the pinned host: dsh --version must print 0.2.1-rc.5."
+info "  1. Confirm the pinned host: dsh --version must print $DSH_VERSION."
 info "  2. Run the plugin add command for the chosen profile (the URL is the"
 info "     repository${CLIPBOARD_NOTE}; append #<commit-sha> to pin)."
 info "  3. Confirm our rows compose: dsh --profile <name> --dump-config must"

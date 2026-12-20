@@ -1,0 +1,8 @@
+# For a disposable public 0.3.0-rc.1 profile without another Timeline instance.
+- insert:
+    - id: timeline-experimental
+      name: '@deepseek-ai/dsh-timeline'
+      config:
+        reportsEnabled: false
+        allowTodo: false
+        autoOpenSidebar: false

@@ -103,13 +103,14 @@ function renderHandoff(route, releaseRoot, projectRoot, routeInfo = null) {
         bundle_patch: path.join(releaseRoot, 'cordis.patch.yml'),
         plugin: routeInfo.install_id,
         version: routeInfo.version,
+        dsh_peer_pin: routeInfo.dsh_peer_pin,
       },
       preflight: { status: 'package-ready', full_plugin: 'user-observed-only' },
       receipt_templates: templates,
       degraded: { status: 'none' },
       next_action: {
         kind: 'cli',
-        instruction: 'Install the pinned default route: '
+        instruction: `Confirm dsh --version reports ${routeInfo.dsh_peer_pin}. Install the pinned default route: `
           + 'dsh plugin --profile <name> add github:elvinzhao10/LazyDeepSeek#<commit-sha> '
           + '(the https://github.com/elvinzhao10/LazyDeepSeek repository as a git spec pinned to a commit sha; '
           + 'the package ships prebuilt lib/ and no build scripts). '

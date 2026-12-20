@@ -126,6 +126,13 @@ test('DeepSeek owned lifecycle preserves origin and refuses a foreign listener',
   try {
     const opened = await call('open'); assert.equal(opened.code, 0, opened.stderr); live = JSON.parse(opened.stdout);
     assert.equal(live.entry, 'browser'); assert.equal(live.capabilities.native_host_readiness, 'pending');
+    assert.equal(live.browser_routes.desktop.surface, 'right-sidebar-browser');
+    assert.equal(live.browser_routes.web.surface, 'system-browser');
+    assert.equal(live.browser_routes.cli.surface, 'system-browser');
+    const dashboard = await fetch(live.url);
+    assert.equal(dashboard.status, 200);
+    assert.match(dashboard.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+    await dashboard.arrayBuffer();
     const credential = await readFile(live.credential_file, 'utf8');
     const session = await http(live.url, '/api/session', { body: {}, headers: { 'x-dashboard-bootstrap': credential } });
     const snapshot = await http(live.url, '/api/snapshot', { headers: { authorization: `Bearer ${session.value.token}` } });

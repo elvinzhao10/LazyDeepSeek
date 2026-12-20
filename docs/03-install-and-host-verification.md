@@ -1,12 +1,49 @@
 # Package delivery
 
-**Platform audit 2026-10-27:** the package targets rc.3 and maps its 13 roles to Agent Presets; isolated SDK checks do not prove a live host session. See the current platform status before host actions. `--dump-config` may initialize a missing profile and is not a read-only probe in that case.
+## 2.0.0 installation and upgrade checklist
+
+[Host versions and observed compatibility](reference/host-status-2.0.0.md).
+
+1. Select the supported route for your installed DeepSeek Harness client. Use official host documentation for account configuration.
+2. Select the checksummed versioned archive or immutable published source revision. Keep the previous package and its receipt for recovery.
+3. Follow the durable lifecycle and native plugin or connector instructions below for the selected host. Keep existing user configuration and project records.
+4. Start a fresh native session. Confirm the expected plugin or MCP connector is available. Open a disposable plan in the host browser using the returned local dashboard URL and access key.
+5. Confirm project identity and one real workflow. Package readiness, live connector discovery, hosted execution and native browser rendering are separate observations.
+
+### Install the versioned archive
+
+The [v2.0.0 release page](https://github.com/elvinzhao10/LazyDeepSeek/releases/tag/v2.0.0) provides immutable assets once published. Download `SHA256SUMS` and the matching native plugin tarball listed below. The primary `lazydeepseek-v2.0.0.tar.gz` is the source archive. Verify the archive entry in `SHA256SUMS` before extracting or installing. The commands below use the local host installation path; keep the extracted directory or package prefix while referenced. Use a disposable workspace/profile for initial acceptance. The durable GitHub-pinned lifecycle is described separately below.
+
+Select the archive whose DeepSeek Harness peer matches your installed runtime:
+
+| Harness runtime | Plugin tarball |
+| --- | --- |
+| Managed 0.2.1-rc.5 | `lazydeepseek-2.0.0-dsh-0.2.1-rc.5.tgz` |
+| 0.3.0-rc.1 | `lazydeepseek-2.0.0-dsh-0.3.0-rc.1.tgz` |
+| 0.3.0-rc.2 | `lazydeepseek-2.0.0-dsh-0.3.0-rc.2.tgz` |
+| 0.3.0-rc.4 | `lazydeepseek-2.0.0-dsh-0.3.0-rc.4.tgz` |
+
+For rc.4 use Node.js 24.22.3 or a compatible newer version per the SDK requirement. Use a disposable profile and verify the package list:
+
+```sh
+dsh plugin --profile acceptance add "/absolute/path/to/matching-lazydeepseek-2.0.0.tgz" --ignore-scripts
+dsh plugin --profile acceptance list --depth 0
+```
+
+Managed 0.2.1-rc.5 and SDK 0.3.0-rc.4 both accepted their matching local archives and listed LazyDeepSeek 2.0.0. A clean profile may fetch pinned dependencies from the package registry and report missing peer dependencies until it has the corresponding native composition. Verify the installation and composed host separately. Preserve host-specific peer pins.
+
+After installation, inspect the exact plugin or connector in the selected host, open a local dashboard on a sample workspace, and reload it. Use the corresponding host uninstall/remove operation to leave the disposable profile clean, and retain the previous archive for rollback.
+
+
+
+
+**Platform audit 2026-10-27:** the earlier integration mapped its 13 roles to Agent Presets. The 2.0 host-status table records subsequent compatibility variants; isolated SDK checks do not establish a live host session. See the current platform status before host actions. `--dump-config` may initialize a missing profile and is not a read-only probe in that case.
 
 This page explains the deployment boundary in code terms. A plugin package contains files a host may load; it does not contain the host's profile registry, session state, or connector process table.
 
-## v1.4.0 package route and host readiness
+## Native route and host readiness
 
-LazyDeepSeek v1.4.0 is prepared as a native DeepSeek Harness plugin: `plugins/lazydeepseek/`
+LazyDeepSeek is prepared as a native DeepSeek Harness plugin: `plugins/lazydeepseek/`
 is the payload directory. The repository root is the npm-style package boundary: its `package.json` (`dsh` key plus the
 exact `0.2.1-rc.5` peer pin) and `cordis.patch.yml` rows, with the payload under
 `plugins/lazydeepseek/`. The public repository is the source for pinned-SHA
@@ -24,8 +61,10 @@ only a selection record; it does not prove a workflow loaded or dispatched.
 
 ## Durable lifecycle
 
+After the official tag is published, select `https://github.com/elvinzhao10/LazyDeepSeek/tree/v2.0.0` as the verified source revision for onboarding or update. Preserve the previous version and its receipts. Use the matching native host route. The local archive procedure above does not create a durable source lifecycle receipt.
+
 Prerequisites are **Node.js LTS 24 (recommended) or 22 (supported alternative)**
-and **Git**; the lifecycle also accepts Node.js LTS 20 for compatibility (the
+and **Git**. SDK 0.3.0-rc.4 specifically requires Node.js `^24.22.3 || >=26.13.1`; the managed lifecycle also accepts Node.js LTS 20 for compatibility (the
 lifecycle CLI
 and the plugin's MCP launchers are local processes). Bootstrap `onboard`
 only from `https://github.com/elvinzhao10/LazyDeepSeek.git`. After promotion use
@@ -171,7 +210,7 @@ It prints `HOST_PREPARATION=not-applied`, `HOST_MUTATION=none`, and
 
 Automated package verification is defined by the product CI workflows (Ubuntu
 and macOS jobs). Supplied host observations are historical macOS reports; they
-do not establish a current v1.4.1 host session. A host that has not been
+do not establish a current native host session. A host that has not been
 observed in a fresh session remains **HOST READINESS: PENDING** regardless of
 package evidence.
 The fallback's exact non-mutating six-entry JSON — with absolute

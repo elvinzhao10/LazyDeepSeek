@@ -8,6 +8,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { SUPPORTED_DSH_PEER_PINS } = require('./lifecycle/route-contract');
 
 const packageRoot = process.argv[2] === undefined
   ? path.resolve(__dirname, '..', '..', '..')
@@ -18,6 +19,11 @@ const contractPath = path.join(pluginRoot, 'contracts', 'dsh-route-contract.v1.j
 const digest = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
 const contract = JSON.parse(fs.readFileSync(contractPath, 'utf8'));
+const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
+const pin = manifest.peerDependencies?.['@deepseek-ai/dsh'];
+if (!SUPPORTED_DSH_PEER_PINS.includes(pin)) throw new Error('Unsupported DeepSeek Harness SDK pin');
+contract.dsh.peer_pin = `@deepseek-ai/dsh ${pin} (exact)`;
+contract.dsh.hooks_bridge = `@deepseek-ai/dsh-hooks-claude-code ${pin}`;
 
 // Artifacts: byte digests of the package manifest and the bundle patch.
 for (const relative of Object.keys(contract.artifacts)) {

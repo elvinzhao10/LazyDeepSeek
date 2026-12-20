@@ -23,6 +23,7 @@ const PLUGIN_DIR = 'plugins/lazydeepseek';
 const PACKAGE_MANIFEST_ARTIFACT = 'package.json';
 const BUNDLE_PATCH_ARTIFACT = 'cordis.patch.yml';
 const DSH_PEER_PIN = '0.2.1-rc.5';
+const SUPPORTED_DSH_PEER_PINS = Object.freeze([DSH_PEER_PIN, '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.4']);
 const ROUTES = Object.freeze(['dsh-plugin-git-sha', 'dsh-plugin-tarball', 'dsh-plugin-local-dir', 'manual-skills-mcp-fallback']);
 
 function digest(bytes) {
@@ -53,7 +54,16 @@ function contract() {
   return parsed;
 }
 
-function validatePackageManifest(value, expectedVersion) {
+function peerPin(policy) {
+  const pin = SUPPORTED_DSH_PEER_PINS.find(version =>
+    policy.dsh?.peer_pin === `@deepseek-ai/dsh ${version} (exact)`);
+  if (!pin || policy.dsh?.hooks_bridge !== `@deepseek-ai/dsh-hooks-claude-code ${pin}`) {
+    throw new LifecycleError('ROUTE_PEER_PIN', 'the route contract must declare a supported exact SDK and hook bridge pin');
+  }
+  return pin;
+}
+
+function validatePackageManifest(value, expectedVersion, pin) {
   const errorCode = value?.version === expectedVersion ? 'ROUTE_IDENTITY_INVALID' : 'ROUTE_VERSION_MISMATCH';
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new LifecycleError(errorCode, 'package manifest must be a JSON object');
@@ -67,8 +77,13 @@ function validatePackageManifest(value, expectedVersion) {
   if (value.dsh?.bundle?.patch !== './cordis.patch.yml') {
     throw new LifecycleError(errorCode, "package dsh.bundle.patch must be './cordis.patch.yml'");
   }
-  if (value.peerDependencies?.['@deepseek-ai/dsh'] !== DSH_PEER_PIN) {
-    throw new LifecycleError(errorCode, `peerDependencies['@deepseek-ai/dsh'] must be exactly '${DSH_PEER_PIN}'`);
+  const sdkPeers = Object.entries(value.peerDependencies ?? {})
+    .filter(([name]) => name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-'));
+  if (value.engines?.dsh !== pin || value.peerDependencies?.['@deepseek-ai/dsh'] !== pin
+    || sdkPeers.some(([, version]) => version !== pin)
+    || value.dependencies?.['@deepseek-ai/dsh-hooks-claude-code'] !== pin
+    || value.dependencies?.['@deepseek-ai/dsh-hook-protocol'] !== pin) {
+    throw new LifecycleError('ROUTE_PEER_PIN', `the engine, SDK peers, and hook dependencies must match the exact contract pin '${pin}'`);
   }
   const buildScripts = ['prepare', 'preinstall', 'postinstall', 'install'].filter((s) => value.scripts && value.scripts[s]);
   if (buildScripts.length > 0) {
@@ -155,9 +170,10 @@ function validateDshRoutes(packageRoot) {
       validateBytes(path.join(packageRoot, relative), expectedDigest);
     }
   }
-  validatePackageManifest(artifacts[PACKAGE_MANIFEST_ARTIFACT], policy.version);
+  const pin = peerPin(policy);
+  validatePackageManifest(artifacts[PACKAGE_MANIFEST_ARTIFACT], policy.version, pin);
   const patchBytes = safeFile(path.join(packageRoot, BUNDLE_PATCH_ARTIFACT), 'ROUTE_PATCH_INVALID').bytes.toString('utf8');
-  for (const needle of ["name: './lib/index.mjs'", "'@deepseek-ai/dsh-hooks-claude-code'", 'id: tool-ralph']) {
+  for (const needle of ["name: './lib/index.mjs'", "'@deepseek-ai/dsh-hooks-claude-code'", 'configPath: !!js', 'id: tool-ralph']) {
     if (!patchBytes.includes(needle)) {
       throw new LifecycleError('ROUTE_PATCH_INVALID', `cordis.patch.yml missing expected row content: ${needle}`);
     }
@@ -170,7 +186,7 @@ function validateDshRoutes(packageRoot) {
     throw new LifecycleError('ROUTE_PREBUILT_LIB_INVALID', 'prebuilt lib/index.mjs missing (committed build is the install payload)');
   }
   const payload = inventory(path.join(packageRoot, PLUGIN_DIR), policy.payload);
-  return resultForPayload(policy, payload);
+  return { ...resultForPayload(policy, payload), dsh_peer_pin: pin, mcp_rows: serverRows.length };
 }
 
 // Installed-package boundary: identical validation — the installed package
@@ -194,6 +210,7 @@ module.exports = {
   PACKAGE_MANIFEST_ARTIFACT,
   BUNDLE_PATCH_ARTIFACT,
   DSH_PEER_PIN,
+  SUPPORTED_DSH_PEER_PINS,
   ROUTES,
   defaultRouteForHost,
   fallbackPolicy,

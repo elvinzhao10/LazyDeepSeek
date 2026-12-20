@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.0] — Release candidate
+
+- Visual project workspace for engineering, research and operations.
+- Adaptive native collaboration with structured, editable visualizations.
+- Updated setup, onboarding and release documentation.
+
+## [1.4.2] — Release candidate
+
+- Refined visual Canvas with editable metrics and multi-series trends.
+- Adaptive native collaboration and scoped verification; bounded worker observations.
+- Local release candidates pending publication.
+
 ## [1.4.1] — 2026-11-01
 
 Prepare the combined verification/history/scale release, align package/runtime versions, document current native app routes and preserve deferred live acceptance. DeepSeek Harness rc.5 loads the native bundle, Agent Presets, MCP/hook bridges and scoped Ralph. Native preset labels and a bilingual Plugins settings page reuse host components and the shared subagent settings document. The orchestrator exposes host-owned jobs and Goals; leaf role restrictions remain intact. Fully quit/reopen Desktop after installation.

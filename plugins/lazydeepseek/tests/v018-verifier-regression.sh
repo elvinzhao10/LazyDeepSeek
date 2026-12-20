@@ -842,7 +842,7 @@ cp "$REPOSITORY_ROOT/lib/index.mjs" "$TMP/custom-market/lib/index.mjs"
 cp -R "$FIXTURE" "$TMP/custom-market/plugins/lazydeepseek"
 CUSTOM_SKILLS_PLUGIN="$TMP/custom-market/plugins/lazydeepseek"
 if LAZYDEEPSEEK_DOCTOR_HOST=dsh PATH="$TMP/fake-bin:$PATH" CLAUDE_PLUGIN_ROOT="$CUSTOM_SKILLS_PLUGIN" bash "$CUSTOM_SKILLS_PLUGIN/scripts/lazydeepseek-plugin-doctor.sh" --host-validator "$TMP/fake-bin/dsh" >"$TMP/doctor-custom-skills.out" 2>"$TMP/doctor-custom-skills.err" \
-    && grep -q '\[INFO\] DeepSeek Harness skills: bundled dir: 19 skill(s)' "$TMP/doctor-custom-skills.out"; then
+    && grep -q '\[INFO\] DeepSeek Harness skills: bundled dir: 20 skill(s)' "$TMP/doctor-custom-skills.out"; then
     pass "doctor accepts the bundled DeepSeek Harness skills directory"
 else
     fail "doctor valid declared DeepSeek Harness CLI skills classification"

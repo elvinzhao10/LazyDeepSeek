@@ -7,14 +7,8 @@
 # Advisory only — ALWAYS exits 0.
 set -uo pipefail
 
-SCRIPT_DIR="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-
-# --- Read event JSON from stdin defensively (cap input at 1 MiB) ---
-source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/bounded-input.bash"
-hook_read_input || exit 0
-INPUT_FILE="$HOOK_INPUT_FILE"
-
-SLOP_HIT=$(python3 - "$INPUT_FILE" <<'PY'
+# Supply Python code separately so stdin remains the native hook event.
+IFS= read -r -d '' hook_code <<'PY' || true
 import datetime
 import glob
 import json
@@ -22,8 +16,19 @@ import os
 import re
 import sys
 
-with open(sys.argv[1], encoding='utf-8', errors='replace') as handle:
-    payload = json.loads(handle.read())
+limit = 1048576
+try:
+    raw = sys.stdin.buffer.read(limit + 1)
+except OSError:
+    print('{"error":"hook_input_unreadable"}', file=sys.stderr)
+    raise SystemExit(0)
+if len(raw) > limit:
+    print('{"error":"hook_input_too_large","limit_bytes":1048576}', file=sys.stderr)
+    raise SystemExit(0)
+try:
+    payload = json.loads(raw.decode('utf-8', errors='replace'))
+except (json.JSONDecodeError, RecursionError):
+    raise SystemExit(0)
 
 if not isinstance(payload, dict):
     raise SystemExit(0)
@@ -84,7 +89,6 @@ if tool_name in ('Write', 'Edit', 'write', 'edit'):
                     for line_number, line in enumerate(file_handle, 1):
                         if slop_markers.search(line):
                             event['ai_slop_comment'] = f'line {line_number}'
-                            print('slop')
                             break
             except OSError:
                 pass
@@ -141,11 +145,16 @@ try:
 except OSError:
     print(json.dumps({'error': 'events_append_failed'}), file=sys.stderr)
 PY
-) || SLOP_HIT=""
 
-# --- Delegate to dynamic-rules.sh when present (best-effort, silent) ---
-if [ -f "$SCRIPT_DIR/dynamic-rules.sh" ]; then
-    bash "$SCRIPT_DIR/dynamic-rules.sh" <"$INPUT_FILE" >/dev/null 2>&1 || true
+# Keep replay available for installs that supply a local dynamic-rules hook.
+hook_dir=${BASH_SOURCE[0]%/*}
+if [ "$hook_dir" = "${BASH_SOURCE[0]}" ]; then hook_dir=.; fi
+if [ -f "$hook_dir/dynamic-rules.sh" ]; then
+    source "$hook_dir/bounded-input.bash"
+    hook_read_input || exit 0
+    python3 -c "$hook_code" <"$HOOK_INPUT_FILE"
+    bash "$hook_dir/dynamic-rules.sh" <"$HOOK_INPUT_FILE" >/dev/null 2>&1 || true
+else
+    python3 -c "$hook_code"
 fi
-
 exit 0

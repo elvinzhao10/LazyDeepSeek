@@ -66,7 +66,7 @@ import sys
 root = os.path.realpath(sys.argv[1])
 failed = False
 
-EXPECTED_SKILLS = 19
+EXPECTED_SKILLS = 20
 EXPECTED_COMMANDS = 20
 EXPECTED_AGENTS = 13
 EXPECTED_PRESETS = 13
@@ -82,7 +82,7 @@ EXPECTED_HOOK_EVENTS = (
     "SubagentStop",
 )
 EXPECTED_MCP_SERVERS = 6
-EXPECTED_VERSION = "1.4.1"
+EXPECTED_VERSION = "2.0.0"
 LAZYDEEPSEEK_HOOK_EVENTS = set(EXPECTED_HOOK_EVENTS)
 
 def result(state, label, detail):
@@ -245,11 +245,6 @@ if manifest is not None:
         result("FAIL", "package dsh key", "dsh.bundle.patch must be './cordis.patch.yml'")
     else:
         result("PASS", "package dsh key", "bundle patch declared (cordis.patch.yml)")
-    peer = manifest.get("peerDependencies", {}).get("@deepseek-ai/dsh")
-    if peer != "0.2.1-rc.5":
-        result("FAIL", "dsh peer pin", f"expected exact '0.2.1-rc.5', got {peer!r}")
-    else:
-        result("PASS", "dsh peer pin", "0.2.1-rc.5 (exact)")
     build_scripts = [s for s in ("prepare", "preinstall", "postinstall", "install") if s in (manifest.get("scripts") or {})]
     if build_scripts:
         result("FAIL", "install-time scripts", f"present ({', '.join(build_scripts)}); git-spec installs must not depend on allowBuilds")
@@ -337,8 +332,8 @@ if bridge_template is not None:
     expected_bridged = sorted(["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SubagentStart", "SubagentStop"])
     if bridged_events != expected_bridged:
         result("FAIL", "bridge template events", f"{bridged_events} != {expected_bridged}")
-    elif bridge_template["hooks"]["PreToolUse"][0].get("matcher") != "write|edit|bash":
-        result("FAIL", "bridge template matchers", "PreToolUse matcher must be lowercase 'write|edit|bash' (dsh tool names)")
+    elif bridge_template["hooks"]["PreToolUse"][0].get("matcher") != "write|edit|bash|apply_patch":
+        result("FAIL", "bridge template matchers", "PreToolUse matcher must be lowercase 'write|edit|bash|apply_patch' (dsh tool names)")
     else:
         result("PASS", "bridge template", "7 bridged events; lowercase matcher subjects")
 

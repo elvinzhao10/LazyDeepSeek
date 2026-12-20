@@ -20,7 +20,7 @@ printf '%s' "$output" | python3 -c 'import json, sys; d=json.load(sys.stdin); as
 [[ "$output" != *sentinel* ]] || fail 'provider output leaked a raw secret'
 pass 'provider discovery is env-name-only and redacted'
 
-CONFIG="$HOME_ROOT/.config/lazyseries/config.yaml"
+CONFIG="$HOME_ROOT/.config/lazyseries/provider-policy.lazydeepseek.v1.json"
 file_mode() {
     stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"
 }
@@ -85,5 +85,19 @@ if grep -q sentinel "$TMP/malformed.out"; then
     fail 'malformed config error leaked a raw secret'
 fi
 pass 'malformed config fails closed without secret leakage'
+
+LEGACY_XDG="$TMP/trae-first"
+mkdir -p "$LEGACY_XDG/lazyseries"
+LEGACY="$LEGACY_XDG/lazyseries/config.yaml"
+TRAE_POLICY='{"selection":{},"priority":[],"endpoints":{},"credential_refs":{"context7":"env:TRAE_PRIVATE_TEST"}}'
+printf '%s\n' "$TRAE_POLICY" > "$LEGACY"
+chmod 600 "$LEGACY"
+XDG_CONFIG_HOME="$LEGACY_XDG" bash "$TOOLING" setup --non-interactive --json > "$TMP/coexistence.json"
+[ "$(cat "$LEGACY")" = "$TRAE_POLICY" ] || fail 'TRAE config was overwritten'
+[ -e "$LEGACY_XDG/lazyseries/provider-policy.lazydeepseek.v1.json" ] || fail 'missing separate DeepSeek config'
+if grep -Fq TRAE_PRIVATE_TEST "$TMP/coexistence.json" "$LEGACY_XDG/lazyseries/provider-policy.lazydeepseek.v1.json"; then
+    fail 'TRAE credential reference was imported'
+fi
+pass 'TRAE and DeepSeek policies coexist without sharing credential references'
 
 printf 'PASS: LazyDeepSeek policy foundation\n'

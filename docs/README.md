@@ -1,5 +1,20 @@
 # Technical architecture guide
 
+## Start here for 2.0.0
+
+[Host versions and observed compatibility](reference/host-status-2.0.0.md).
+
+- [Quick start and screenshots](../README.md)
+- [2.0 workflows, Canvas and benchmark](reference/workflows-2.0.0.md)
+- [Install, update and verify](03-install-and-host-verification.md)
+- [Workflow playbooks](04-workflow-playbooks.md)
+- [Native host routes](reference/host-routes.md)
+- [Release notes and rollback](../RELEASE_NOTES.md)
+- [Official host documentation](https://deepseek-harness.github.io/deepseek-harness/en/guide/plugin-market)
+
+The sections below include architectural and historical references. The release notes identify the latest candidate and its validation boundary.
+
+
 This tree explains how LazyDeepSeek is built. It is a source-reading guide, not
 an installation manual: each page names the executable boundary, the data it
 owns, and the evidence that constrains its behavior. Use the root

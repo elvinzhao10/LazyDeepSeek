@@ -1,0 +1,44 @@
+# Tested with DeepSeek Harness 0.2.3-alpha.4 and 0.3.0-rc.1.
+# Cordis replaces each selected row config.
+- id: lazydeepseek-mcp-context-graph
+  config:
+    serverName: context-graph
+    transport: stdio
+    command: bash
+    args: [!!js lazydeepseekRuntime.path('launch/mcp-context-graph.sh')]
+    env:
+      CWD: !!js process.cwd()
+      LAZYDEEPSEEK_DEPENDENCY_ROOT: !!js dshHomePath('lazydeepseek/dependencies')
+      LAZYDEEPSEEK_CACHE_ROOT: !!js dshHomePath('lazydeepseek/cache')
+    toolCallTimeoutMs: 120000
+    failOnStartupError: false
+    toolLoading: on-demand
+    catalogDescriptionMaxLength: 96
+- id: lazydeepseek-mcp-code-intel
+  config:
+    serverName: code-intel
+    transport: stdio
+    command: bash
+    args: [!!js lazydeepseekRuntime.path('launch/mcp-code-intel.sh')]
+    env:
+      CWD: !!js process.cwd()
+      LAZYDEEPSEEK_DEPENDENCY_ROOT: !!js dshHomePath('lazydeepseek/dependencies')
+      LAZYDEEPSEEK_CACHE_ROOT: !!js dshHomePath('lazydeepseek/cache')
+    toolCallTimeoutMs: 120000
+    failOnStartupError: false
+    toolLoading: on-demand
+    catalogDescriptionMaxLength: 96
+- id: lazydeepseek-mcp-docs
+  config:
+    serverName: docs
+    transport: stdio
+    command: bash
+    args: [!!js lazydeepseekRuntime.path('launch/mcp-docs.sh')]
+    env:
+      CWD: !!js process.cwd()
+      LAZYDEEPSEEK_DEPENDENCY_ROOT: !!js dshHomePath('lazydeepseek/dependencies')
+      LAZYDEEPSEEK_CACHE_ROOT: !!js dshHomePath('lazydeepseek/cache')
+    toolCallTimeoutMs: 120000
+    failOnStartupError: false
+    toolLoading: on-demand
+    catalogDescriptionMaxLength: 96

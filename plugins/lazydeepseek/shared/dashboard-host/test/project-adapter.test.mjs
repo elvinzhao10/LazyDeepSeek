@@ -6,7 +6,7 @@ import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } fro
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fixture, plugin, host, digest, testPython, pythonEnvironment } from './fixture.mjs';
+import { fixture, plugin, host, digest, processCall, testPython, pythonEnvironment } from './fixture.mjs';
 import { capabilities } from '../capabilities.mjs';
 
 const projectCli = join(host, '../project/cli.mjs');
@@ -272,6 +272,8 @@ test('status-dashboard MCP project tool round trip runs under system Bash includ
     const replies = first.stdout.trim().split('\n').map(line => JSON.parse(line));
     assert.equal(replies[1].result.tools.some(tool => tool.name === 'project'), true, 'project tool is declared');
     assert.equal(replies[1].result.tools.some(tool => tool.name === 'copy_task_context'), true, 'existing tools stay declared');
+    assert.deepEqual(replies[1].result.tools.find(tool => tool.name === 'dashboard_service').inputSchema.required,
+      ['action', 'project_id']);
     const preInit = JSON.parse(replies[2].result.content[0].text);
     assert.equal(preInit.result.status, 'not_initialized');
     assert.equal(preInit.result.hint, 'PROJECT_NOT_INITIALIZED');
@@ -287,7 +289,11 @@ test('status-dashboard MCP project tool round trip runs under system Bash includ
 
     const second = await session([rpc(7, 'tools/call', { name: 'project', arguments: { action: 'project.context',
       project_id: 'project:deepseek' } }),
-      rpc(8, 'tools/call', { name: 'dashboard_service', arguments: { action: 'status', project_id: 'project:deepseek', run_id: 'probe' } })]);
+      rpc(8, 'tools/call', { name: 'dashboard_service', arguments: { action: 'status', project_id: 'project:deepseek', run_id: 'probe' } }),
+      rpc(10, 'tools/call', { name: 'dashboard_service', arguments: { action: 'open', project_id: 'project:deepseek', run_id: '' } }),
+      rpc(11, 'tools/call', { name: 'dashboard_service', arguments: { action: 'open', project_id: 'project:deepseek' } }),
+      rpc(12, 'tools/call', { name: 'dashboard_service', arguments: { action: 'status', project_id: 'project:deepseek' } }),
+      rpc(13, 'tools/call', { name: 'dashboard_service', arguments: { action: 'stop', project_id: 'project:deepseek' } })]);
     const after = second.stdout.trim().split('\n').map(line => JSON.parse(line));
     const context = JSON.parse(after[0].result.content[0].text);
     assert.equal(context.result.status, 'ok');
@@ -296,12 +302,24 @@ test('status-dashboard MCP project tool round trip runs under system Bash includ
     assert.equal(context.delivery.native_delivery, 'unobserved', 'native delivery stays honestly unobserved');
     assert.equal(context.result.summary.boundaries.dsh_host_control.includes('unavailable'), true,
       'unavailable dsh host control is stated honestly');
-    // No port argument: the empty PORT_ARGS array expansion must stay safe on
-    // bash 3.2 (set -u) and the read-only status action answers without one.
+    // The system Bash can invoke both bindings without a port argument.
     const noPort = JSON.parse(after[1].result.content[0].text);
     assert.equal(noPort.status, 'stopped');
     assert.equal(noPort.entry, 'browser');
     assert.equal(noPort.capabilities.dsh_host_control, 'unavailable');
+    assert.equal(after[2].error.message, 'invalid or unsafe run_id', 'an explicit invalid run cannot fall back to project mode');
+    assert.ok(after[3].result, JSON.stringify(after[3]));
+    const opened = JSON.parse(after[3].result.content[0].text);
+    assert.equal(opened.identity.runId, null, 'omitting the run never selects the latest run');
+    assert.equal(opened.browser_routes.desktop.surface, 'right-sidebar-browser');
+    assert.equal(opened.browser_routes.web.surface, 'system-browser');
+    assert.equal(opened.browser_routes.cli.surface, 'system-browser');
+    const projectStatus = JSON.parse(after[4].result.content[0].text);
+    assert.equal(projectStatus.identity.pid, opened.identity.pid);
+    assert.equal(projectStatus.browser_routes, undefined);
+    assert.equal(JSON.parse(after[5].result.content[0].text).cleanup, 'verified-absent');
+    const credential = await readFile(opened.credential_file, 'utf8');
+    assert.ok(!second.stdout.includes(credential));
 
     const gated = spawnSync('/bin/bash', [server], {
       env: { ...environment, LAZYDEEPSEEK_MCP_MODE: 'not-a-mode' }, input: rpc(9, 'tools/call',
@@ -380,4 +398,81 @@ test('per-surface capability record claims no observed host adoption', () => {
   for (const [capability, status] of Object.entries(capabilities)) {
     assert.notEqual(status, 'observed', `${capability} must not claim observed host adoption`);
   }
+});
+
+test('bound project context discovers the exact identity and revisions without creating state', async () => {
+  const f = await fixture();
+  try {
+    const discovery = () => processCall([process.execPath, projectHost, 'project.context',
+      '--project-root', f.root, '--actor', 'mcp:status-dashboard'], '', pythonEnvironment);
+    const before = await walk(f.root);
+    assert.equal(JSON.parse((await discovery()).stdout).result.status, 'not_initialized');
+    assert.deepEqual(await walk(f.root), before);
+    assert.equal((await f.call('project.mjs', 'init', [])).code, 0);
+    const document = '# Discovery plan\n';
+    await writeFile(join(f.root, 'project-plan.md'), document);
+    for (const [operation, payload] of [
+      ['register_source', { id: 'source:plan', path: 'project-plan.md', role: 'plan' }],
+      ['register_plan', { id: 'plan:exec', source: { source_id: 'source:plan', sha256: digest(document),
+        anchor_id: 'document' }, declared_lifecycle: 'planned', baseline_refs: [] }],
+    ]) {
+      const revision = JSON.parse((await f.call('project.mjs', 'read', [])).stdout).revision;
+      assert.equal(JSON.parse((await f.call('project.mjs', 'command', [], JSON.stringify({schema_version: 1, command_id: operation, project_id: 'project:deepseek', expected_revision: revision, operation, payload}))).stdout).receipt.status, 'saved');
+    }
+    const stateBefore = await readFile(join(f.root, '.lazydeepseek/project/state.json'));
+    const registryBefore = await readFile(join(f.root, '.lazyseries/project.json'));
+    const known = JSON.parse((await discovery()).stdout).result;
+    assert.equal(known.status, 'ok');
+    assert.equal(known.project_id, 'project:deepseek');
+    assert.equal(known.revision, 2);
+    assert.deepEqual(known.sources, [{ id: 'source:plan', path: 'project-plan.md', role: 'plan', revision: 1, accepted_sha256: digest(document) }]);
+    assert.equal(known.plans[0].id, 'plan:exec');
+    assert.deepEqual(await readFile(join(f.root, '.lazydeepseek/project/state.json')), stateBefore);
+    assert.deepEqual(await readFile(join(f.root, '.lazyseries/project.json')), registryBefore);
+    const denied = await processCall([process.execPath, projectHost, 'source.edit', '--project-root', f.root,
+      '--actor', 'mcp:status-dashboard'], '{}', pythonEnvironment);
+    assert.notEqual(denied.code, 0);
+    const rpc = (id, method, params) => JSON.stringify({ jsonrpc: '2.0', id, method, ...(params ? { params } : {}) });
+    const tool = (id, action) => rpc(id, 'tools/call', { name: 'project', arguments: { action } });
+    const served = await processCall(['/bin/bash', join(plugin, 'mcp/status-dashboard/server.sh')],
+      [rpc(1, 'tools/list'), tool(2, 'project.context'), tool(3, 'source.edit')].join('\n') + '\n',
+      { CWD: f.root, LAZYDEEPSEEK_PLUGIN_ROOT: plugin, LAZYDEEPSEEK_MCP_MODE: 'orchestrated', LAZYDEEPSEEK_PYTHON: testPython, ...pythonEnvironment });
+    assert.equal(served.code, 0, served.stderr);
+    const [listing, bound, rejected] = served.stdout.trim().split('\n').map(JSON.parse);
+    const projectTool = listing.result.tools.find(tool => tool.name === 'project');
+    assert.deepEqual(projectTool.inputSchema.required, ['action']);
+    assert.ok(projectTool.inputSchema.properties.request.properties.payload.properties.edits);
+    assert.equal(JSON.parse(bound.result.content[0].text).result.project_id, known.project_id);
+    assert.equal(rejected.error.code, -32602);
+    assert.deepEqual(await readFile(join(f.root, '.lazydeepseek/project/state.json')), stateBefore);
+    const visualization = value => rpc(4, 'tools/call', { name: 'visualize', arguments: {
+      project_id: known.project_id, source_id: 'source:plan', authority: 'test:widget',
+      widget: { type: 'metrics', title: 'Capacity', items: [{ label: 'Hours', value }] },
+    } });
+    const edit = async value => {
+      const response = await processCall(['/bin/bash', join(plugin, 'mcp/status-dashboard/server.sh')],
+        visualization(value) + '\n', { CWD: f.root, LAZYDEEPSEEK_PLUGIN_ROOT: plugin, LAZYDEEPSEEK_MCP_MODE: 'orchestrated', LAZYDEEPSEEK_PYTHON: testPython, ...pythonEnvironment });
+      assert.equal(response.code, 0, response.stderr);
+      return JSON.parse(JSON.parse(response.stdout.trim()).result.content[0].text).result;
+    };
+    assert.deepEqual(listing.result.tools.find(tool => tool.name === 'visualize').inputSchema.required,
+      ['project_id', 'source_id', 'widget', 'authority']);
+    const inserted = await edit(40);
+    assert.equal(inserted.status, 'ok'); assert.equal(inserted.receipt.status, 'saved');
+    assert.equal(inserted.edit_kind, 'insert_plan_widget'); assert.equal(inserted.source_revision, 2);
+    const updated = await edit(42);
+    assert.equal(updated.status, 'ok'); assert.equal(updated.receipt.status, 'saved');
+    assert.equal(updated.edit_kind, 'set_plan_widget'); assert.equal(updated.source_revision, 3);
+    assert.equal(updated.project_revision, inserted.project_revision + 1);
+    const originalPath = join(f.root, 'project-plan.md');
+    const savedText = await readFile(originalPath, 'utf8');
+    assert.equal((savedText.match(/```plan-widget/g) ?? []).length, 1);
+    assert.match(savedText, /"value":42/);
+    assert.equal(updated.accepted_sha256, digest(savedText));
+    const external = savedText + '\nExternal change\n';
+    await writeFile(originalPath, external);
+    const stale = await edit(43);
+    assert.notEqual(stale.status, 'ok');
+    assert.equal(await readFile(originalPath, 'utf8'), external);
+  } finally { await f.cleanup(); }
 });

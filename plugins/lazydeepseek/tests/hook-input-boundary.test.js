@@ -41,7 +41,8 @@ for (const [label, size, character] of [['large', 700000, 'x'], ['at-boundary', 
     assert.equal(events[0].tool, 'Read');
   });
 }
-const consumers = fs.readdirSync(hooks).filter(name => name.endsWith('.sh') && fs.readFileSync(path.join(hooks, name), 'utf8').includes('bounded-input.bash'));
+const consumers = fs.readdirSync(hooks).filter(name => name.endsWith('.sh') &&
+  (name.startsWith('post-tool-use') || fs.readFileSync(path.join(hooks, name), 'utf8').includes('bounded-input.bash')));
 for (const name of consumers) {
   test(`${name} rejects excess bytes before state changes`, (t) => {
     // Given: a valid oversized event and unchanged active state.
@@ -96,3 +97,22 @@ for (const name of ['lifecycle-event.js', 'permission-record.js'].filter(name =>
     assert.deepEqual(fs.readdirSync(path.join(cwd, stateName)), ['runs']);
   });
 }
+
+test('apply_patch checks all file and move paths and leaves patch content alone', (t) => {
+  const { cwd } = fixture(t);
+  const first = ['*** Begin Patch', '*** Add File: note.txt', '+Describe the .env format.'];
+  const send = lines => invoke('pre-tool-use.sh', cwd, JSON.stringify({
+    tool_name: 'apply_patch', tool_input: { input: lines.join('\n') },
+  }));
+  const accepted = send([...first, '*** Add File: second.txt', '+More notes.', '*** End Patch']);
+  assert.equal(accepted.status, 0, accepted.stderr);
+  assert.equal(accepted.stdout, '');
+  const blocked = send([...first, '*** Update File: config.txt', '*** Move to: .env', '@@', '-old', '+new', '*** End Patch']);
+  assert.equal(blocked.status, 2, blocked.stderr);
+  assert.match(blocked.stderr, /secret-like path blocked/);
+  const wrapped = send(['<<EOF', ...first, '  *** Add File: .env', '+new', '*** End Patch', 'EOF']);
+  assert.equal(wrapped.status, 2, wrapped.stderr);
+  assert.match(wrapped.stderr, /secret-like path blocked/);
+  const malformed = send(first);
+  assert.equal(malformed.status, 2, malformed.stderr);
+});

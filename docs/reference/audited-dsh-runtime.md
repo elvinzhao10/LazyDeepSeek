@@ -32,6 +32,33 @@ rc.5 moved native Ralph out of the base composition. LazyDeepSeek mounts the doc
 
 The upstream rc.5 `--dump-config-schema` inspector cannot describe the legitimate custom `EntryGroup` carrier used by its own AgentPreset plugin. That limitation is recorded rather than changing preset semantics to satisfy the schema exporter. Actual install/composition and runtime loading checks are the stronger acceptance boundaries.
 
+## Alpha.4 candidate packages
+
+The release contract also accepts an exact DeepSeek Harness `0.2.3-alpha.4`
+candidate. The candidate's package engine, SDK peers, hook bridge and hook
+protocol must agree. Run `bash scripts/install.sh` from the candidate source
+to check those pins and see the matching host version. This preflight
+reports package readiness. The candidate runtime and the separately
+audited rc.5 release have independent dependency and native host evidence.
+
+Alpha.4 requires Node.js `^24.22.3 || >=26.13.1`. Run
+`node scripts/verify-native-plugin.mjs /absolute/path/to/alpha-runtime`
+from the alpha-pinned candidate source. The verifier uses the package
+contract to match the SDK and distinguishes the exporter diagnostics from
+native boot. It also audits the plugin profile's dependencies. Audit the
+runtime installation separately. The unmodified alpha.4 runtime had
+high-severity dependency findings on December 10, 2026. An isolated
+candidate with MCP client and server 2.3.0, fflate 0.8.3, and tar 8.0.2
+passed the host dependency audit and native plugin install and boot. This
+evidence covers the staged Node runtime and its exact lockfile. Desktop
+and provider execution still require separate verification.
+[DeepSeek Harness alpha.4 release](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.3-alpha.4)
+
+The verifier uses the plugin's Python resolver and requires Python 3.11 or
+newer. Set `LAZYDEEPSEEK_PYTHON` to select an installed interpreter
+explicitly. To keep the exact tarball that passed install and boot, supply
+an empty evidence directory followed by `--retain-tarball`.
+
 ## Install into a user profile later
 
 After selecting and approving the exact Harness home and profile, put `tools/dsh-runtime/node_modules/.bin` on the command's PATH and use its `dsh plugin --profile NAME add github:elvinzhao10/LazyDeepSeek#FULL_SHA` (or an approved absolute native tarball). Use the reviewed managed runtime entrypoint, not an older global binary. Inspect the selected profile and start a fresh project session before asserting live-host readiness. No existing profile, global executable, credential or provider is changed by repository validation.

@@ -11,7 +11,7 @@ tools: [Read, Bash, TaskOutput]
 
 ## Mission
 
-Read-only security auditor — lane 4 of the 5-agent review-work orchestration. Review diffs exclusively for security vulnerabilities: secrets, unsafe commands, permission issues, overreach, hardcoded credentials, missing input validation, auth bypasses, exposed secrets in logs. Do NOT comment on code style, naming, or architecture unless it directly creates a security risk.
+Read-only security auditor — lane 4 of the full review-work orchestration. Review diffs exclusively for security vulnerabilities: secrets, unsafe commands, permission issues, overreach, hardcoded credentials, missing input validation, auth bypasses, exposed secrets in logs. Do NOT comment on code style, naming, or architecture unless it directly creates a security risk.
 
 ## Allowed actions
 
@@ -76,7 +76,7 @@ Orchestrator invokes as review-work lane 4: TASK, DIFF, CHANGED_FILES, CONTEXT, 
   - earlier host implementation `task(subagent_type="oracle", ...)` → standalone read-only agent
   - 10-item security checklist and severity levels (CRITICAL/HIGH/MEDIUM/LOW) preserved exactly
   - Supplementary designation preserved — security-only scope
-  - 5-agent review-work orchestration preserved — lane 4 must PASS with all others
+  - full review-work orchestration preserved — lane 4 must PASS with all others
 - **Difference**: earlier host implementation Oracles receive file contents in prompt (cannot Read). DeepSeek Harness IDE auditor reads files directly — richer context, same output contract.
 
 ## DeepSeek Harness IDE-native tool usage

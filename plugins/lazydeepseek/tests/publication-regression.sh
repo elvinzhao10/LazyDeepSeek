@@ -135,6 +135,8 @@ copy_publication_fixture() {
     local fixture_root="$1"
     mkdir -p "$fixture_root/plugins/lazydeepseek/contracts"
     cp -R "$REPOSITORY_ROOT/docs" "$fixture_root/docs"
+    mkdir -p "$fixture_root/plugins/lazydeepseek/shared/dashboard"
+    cp "$REPOSITORY_ROOT/plugins/lazydeepseek/shared/dashboard/VISUALIZATIONS.md" "$fixture_root/plugins/lazydeepseek/shared/dashboard/VISUALIZATIONS.md"
     cp "$REPOSITORY_ROOT/README.md" "$REPOSITORY_ROOT/AGENTS.md" "$REPOSITORY_ROOT/CONTRIBUTING.md" \
         "$REPOSITORY_ROOT/SECURITY.md" "$REPOSITORY_ROOT/RELEASE_NOTES.md" \
         "$REPOSITORY_ROOT/lazydeepseek-evaluation.md" "$fixture_root/"

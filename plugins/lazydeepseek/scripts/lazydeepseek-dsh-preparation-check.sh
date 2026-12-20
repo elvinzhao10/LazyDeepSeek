@@ -82,7 +82,7 @@ if [ ! -f "$PACKAGE_ROOT/package.json" ] \
     || [ ! -f "$PACKAGE_ROOT/lib/index.mjs" ] \
     || [ ! -f "$PLUGIN_ROOT/.mcp.json" ]; then
     printf '%s\n' \
-        'ERROR: LazyDeepSeek plugin root is unavailable; keep this script under the v1.4.1 plugins/lazydeepseek/scripts directory.' >&2
+        'ERROR: LazyDeepSeek plugin root is unavailable; keep this script under the v2.0.0 plugins/lazydeepseek/scripts directory.' >&2
     exit 1
 fi
 
@@ -100,6 +100,7 @@ esac
 
 python3 -B - "$PLUGIN_ROOT" "$RELEASE_ROOT" "$PROJECT_ROOT" "$HOME" "$PACKAGE_ROOT" <<'PY'
 import json
+import re
 import os
 from pathlib import Path
 import stat
@@ -110,7 +111,7 @@ release_root = Path(sys.argv[2]).resolve()
 project_root = Path(sys.argv[3]).resolve()
 home_root = Path(os.path.abspath(sys.argv[4]))
 package_root = Path(sys.argv[5]).resolve()
-version = "1.4.1"
+version = "2.0.0"
 server_names = (
     "run-ledger",
     "verification",
@@ -141,20 +142,22 @@ try:
         "dsh package manifest",
     )
     if work_manifest.get("name") != "lazydeepseek" or work_manifest.get("version") != version:
-        raise ValueError("dsh package manifest must identify lazydeepseek version 1.4.1")
+        raise ValueError("dsh package manifest must identify lazydeepseek version 2.0.0")
     if work_manifest.get("dsh", {}).get("bundle", {}).get("patch") != "./cordis.patch.yml":
         raise ValueError("package dsh.bundle.patch must be ./cordis.patch.yml")
-    if work_manifest.get("peerDependencies", {}).get("@deepseek-ai/dsh") != "0.2.1-rc.5":
-        raise ValueError("package must pin @deepseek-ai/dsh exactly at 0.2.1-rc.5")
-
     route_contract = load_object(
         plugin_root / "contracts" / "dsh-route-contract.v1.json",
         "dsh route contract",
     )
     if route_contract.get("version") != version:
-        raise ValueError("route contract must carry version 1.4.1")
+        raise ValueError("route contract must carry version 2.0.0")
     if route_contract.get("identity", {}).get("package") != "lazydeepseek":
         raise ValueError("route contract must identify the lazydeepseek package")
+    pin = work_manifest.get("peerDependencies", {}).get("@deepseek-ai/dsh")
+    if not isinstance(pin, str) or re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", pin) is None:
+        raise ValueError("package must declare an exact DeepSeek Harness version")
+    if route_contract.get("dsh", {}).get("peer_pin") != f"@deepseek-ai/dsh {pin} (exact)":
+        raise ValueError("package DeepSeek Harness pin must match the route contract")
 
     source_mcp = load_object(plugin_root / ".mcp.json", "MCP configuration")
     if set(source_mcp) != {"mcpServers"}:

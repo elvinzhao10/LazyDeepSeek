@@ -126,3 +126,35 @@ test('bundle mounts all canonical full personas and native tool names', () => {
   }
   assert.equal((patch.match(/inject: \[lazydeepseekRuntime\]/g) || []).length, 8);
 });
+
+test('native MCP launchers honor the selected Python through nested project bridges', (t) => {
+  const home = fixture(t);
+  const project = join(home, 'project');
+  const bin = join(home, 'bin');
+  fs.mkdirSync(project);
+  fs.mkdirSync(bin);
+  const python = process.env.LAZYDEEPSEEK_PYTHON || spawnSync('which', ['python3'], { encoding: 'utf8' }).stdout.trim();
+  assert.ok(python);
+  const selected = join(home, "selected python's executable");
+  const calls = join(home, 'python-calls');
+  const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
+  fs.writeFileSync(selected, `#!/bin/bash\nprintf '%s\\n' "$*" >> ${quote(calls)}\nexec ${quote(python)} "$@"\n`, { mode: 0o755 });
+  fs.writeFileSync(join(bin, 'python3'), '#!/bin/bash\nexit 71\n', { mode: 0o755 });
+  const runtime = generateRuntimeArtifacts(root, home, 'python-selection');
+  const request = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'project', arguments: { action: 'project.context', project_id: 'project:python-selection' } } };
+
+  const result = spawnSync('/bin/bash', [join(runtime.ownDir, 'launch/mcp-status-dashboard.sh')], {
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CWD: project, LAZYDEEPSEEK_PYTHON: selected,
+      LAZYDEEPSEEK_MCP_MODE: 'orchestrated', PYTHONDONTWRITEBYTECODE: '1' },
+    input: JSON.stringify(request) + '\n', encoding: 'utf8', timeout: 20000,
+  });
+
+  assert.equal(result.status, 0, result.stderr);
+  const response = JSON.parse(result.stdout);
+  assert.equal(response.id, 1);
+  assert.ok(response.result, result.stdout);
+  const value = JSON.parse(response.result.content[0].text);
+  assert.equal(value.result.initialized, false, JSON.stringify(value));
+  assert.match(fs.readFileSync(calls, 'utf8'), /project-dashboard-bridge\.py/);
+  assert.deepEqual(fs.readdirSync(project), []);
+});

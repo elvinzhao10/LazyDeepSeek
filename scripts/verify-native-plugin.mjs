@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -10,10 +10,16 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sdk = resolve(process.argv[2] ?? join(root, 'tools/dsh-runtime'));
 const evidence = resolve(process.argv[3] ?? join(root, '.omo/evidence/native-plugin'));
+const retainTarball = process.argv[4] === '--retain-tarball';
+if (process.argv.length > 5 || (process.argv[4] !== undefined && !retainTarball)) {
+  throw new Error('Usage: node scripts/verify-native-plugin.mjs [sdk-root] [evidence-directory] [--retain-tarball]');
+}
 const requireSdk = createRequire(join(sdk, 'package.json'));
 const cliPackage = requireSdk.resolve('@deepseek-ai/dsh/package.json');
 const cli = join(dirname(cliPackage), 'lib/bin.js');
-const expectedVersion = '0.2.1-rc.5';
+const requirePackage = createRequire(import.meta.url);
+const { validateDshRoutes } = requirePackage('../plugins/lazydeepseek/scripts/lifecycle/route-contract.js');
+const { dsh_peer_pin: expectedVersion } = validateDshRoutes(root);
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const roles = ['context-indexer', 'context-miner', 'explorer', 'gate-reviewer', 'implementer', 'librarian', 'migration-planner', 'orchestrator', 'planner', 'qa-executor', 'reviewer', 'security-auditor', 'verifier'];
 const servers = ['run-ledger', 'verification', 'status-dashboard', 'context-graph', 'code-intel', 'docs'];
@@ -28,17 +34,18 @@ const env = {
   npm_config_globalconfig: join(temporary, 'global-npmrc'), CI: 'true', NO_COLOR: '1',
   DSH_TELEMETRY_DISABLED: '1', PYTHONDONTWRITEBYTECODE: '1',
 };
-const report = { scope: 'isolated-native-install-and-boot', nodeVersion: process.version, hostReadiness: 'pending', mounted: false, modelRequests: false, mcpScope: 'active bridge rows; project profile may defer server tools', temporary, commands: [] };
+const report = { scope: 'isolated-native-install-and-boot', nodeVersion: process.version, dshVersion: expectedVersion, hostReadiness: 'pending', mounted: false, modelRequests: false, mcpScope: 'active bridge rows; project profile may defer server tools', temporary, commands: [] };
+let python;
 function run(label, executable, args, cwd = temporary, expectedStatus = 0) {
   const prefix = join(evidence, `dsh-native-${label}`);
   const stdin = join(temporary, `${label}-stdin`);
   writeFileSync(stdin, '');
   const runnerArgs = [join(root, 'plugins/lazydeepseek/scripts/lazydeepseek-bounded-run.py'), '--label', label, '--timeout', '120', '--max-output-bytes', '16777216', '--result-file', `${prefix}-cleanup.json`, '--cwd', cwd, '--cwd-file', `${prefix}-cwd.txt`, '--stdin-file', stdin, '--stdout-file', `${prefix}-stdout.txt`, '--stderr-file', `${prefix}-stderr.txt`, '--', executable, ...args];
-  const result = spawnSync('python3', runnerArgs, { cwd, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  const result = spawnSync(python, runnerArgs, { cwd, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   const stdout = existsSync(`${prefix}-stdout.txt`) ? readFileSync(`${prefix}-stdout.txt`, 'utf8') : '';
   const stderr = existsSync(`${prefix}-stderr.txt`) ? readFileSync(`${prefix}-stderr.txt`, 'utf8') : '';
   const artifact = join(evidence, `dsh-native-${label}.log`);
-  writeFileSync(artifact, JSON.stringify({ executable, args, cwd, runner: 'python3', runnerArgs, pid: result.pid, status: result.status, signal: result.signal, error: result.error?.message }) + '\nSTDOUT\n' + stdout + '\nSTDERR\n' + stderr + '\nRUNNER\n' + (result.stderr ?? ''));
+  writeFileSync(artifact, JSON.stringify({ executable, args, cwd, runner: python, runnerArgs, pid: result.pid, status: result.status, signal: result.signal, error: result.error?.message }) + '\nSTDOUT\n' + stdout + '\nSTDERR\n' + stderr + '\nRUNNER\n' + (result.stderr ?? ''));
   report.commands.push({ label, artifact, status: result.status });
   assert.equal(result.status, expectedStatus, `${label} failed; see ${artifact}\n${stderr.slice(-4000)}\n${result.stderr ?? result.error?.message ?? ''}`);
   const cleanup = JSON.parse(readFileSync(`${prefix}-cleanup.json`, 'utf8')).cleanup;
@@ -48,6 +55,17 @@ function run(label, executable, args, cwd = temporary, expectedStatus = 0) {
 const dsh = (label, args, expectedStatus) => run(label, process.execPath, [cli, ...args], temporary, expectedStatus);
 try {
   mkdirSync(env.HOME, { recursive: true });
+  const resolver = join(root, 'plugins/lazydeepseek/scripts/lazydeepseek-python-resolver.sh');
+  const resolved = spawnSync('bash', ['-c', 'source "$1" && printf "%s" "$LAZYDEEPSEEK_PYTHON_RESOLVED"', 'resolve-python', resolver], {
+    env: { ...env, LAZYDEEPSEEK_PYTHON: process.env.LAZYDEEPSEEK_PYTHON ?? '' }, encoding: 'utf8',
+  });
+  python = resolved.stdout?.trim();
+  assert.ok(resolved.status === 0 && python, 'Python 3.11+ is required for native verification');
+  const pythonVersion = spawnSync(python, ['-c', 'import platform, sys; print(platform.python_version()); sys.exit(sys.version_info < (3, 11))'],
+    { env, encoding: 'utf8' });
+  assert.equal(pythonVersion.status, 0, 'Set LAZYDEEPSEEK_PYTHON to Python 3.11 or newer');
+  report.pythonVersion = pythonVersion.stdout.trim();
+  env.LAZYDEEPSEEK_PYTHON = python;
   assert.equal(JSON.parse(readFileSync(cliPackage, 'utf8')).version, expectedVersion);
   assert.equal(dsh('version', ['--version']).trim(), expectedVersion);
   report.pnpmVersion = run('pnpm-version', 'pnpm', ['--version']).trim();
@@ -107,14 +125,23 @@ try {
   assert.equal(row('skill-filesystem').config.bundledSkillDir, "lazydeepseekRuntime.path('skills')");
   report.composed = { shim: 1, presetRegistry: 1, presets: roles.length, roleTools: roles.length, mcp: servers.length, skills: true, hooks: true };
   const configSchema = JSON.parse(dsh('schema', ['--profile', 'native-regression', '--dump-config-schema'], 1));
-  const diagnostics = configSchema['x-cordis'].diagnostics;
-  assert.equal(configSchema['x-cordis'].complete, false);
-  assert.equal(diagnostics.length, roles.length);
+  const { complete, entries, diagnostics } = configSchema['x-cordis'];
+  assert.equal(complete, false);
+  const entriesByPath = new Map(entries.map(entry => [entry.path, entry.id]));
+  const presetErrors = [];
   for (const diagnostic of diagnostics) {
+    const id = entriesByPath.get(diagnostic.path);
+    if (expectedVersion === '0.2.3-alpha.4' && diagnostic.level === 'warning' && id === 'upstream-skills') {
+      assert.equal(diagnostic.message,
+        'config/skillsUrls/items: transform callback validation and normalization are not executed or projected');
+      continue;
+    }
+    assert.equal(diagnostic.level, 'error');
     assert.equal(diagnostic.message, 'unrecognized Loader tree carrier; use cordis:group or cordis:include for native child collection');
-    assert.ok(rows[Number(diagnostic.path.slice(1))].id.startsWith('preset-lazydeepseek-'));
+    presetErrors.push(id);
   }
-  report.schemaLimitation = { complete: configSchema['x-cordis'].complete, diagnostics };
+  assert.deepEqual(presetErrors.sort(), roles.map(role => `preset-lazydeepseek-${role}`).sort());
+  report.schemaLimitation = { complete, diagnostics: diagnostics.map(item => ({ ...item, entryId: entriesByPath.get(item.path) })) };
   const probe = join(temporary, 'inspect.mjs');
   const mountedArtifact = join(evidence, 'dsh-native-mounted.json');
   rmSync(mountedArtifact, { force: true });
@@ -151,6 +178,10 @@ async function inspect(ctx) {
   assert.match(boot, /NATIVE_MOUNT_PASS/);
   report.mounted = true;
   report.mountedArtifact = mountedArtifact;
+  if (retainTarball) {
+    report.tarball = join(evidence, packed[0].filename);
+    copyFileSync(tarball, report.tarball, constants.COPYFILE_EXCL);
+  }
   report.result = 'PASS';
 } catch (error) {
   report.result = 'FAIL';

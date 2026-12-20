@@ -50,6 +50,7 @@
         "write",
         "todo_write"
       ],
+      "allowWhenPatchAvailable": ["apply_patch"],
       "personaSha256": "e52a8f44693823f64ea0ee993533b19349205e673b379383d53363d736812481",
       "maxDepth": 2
     },

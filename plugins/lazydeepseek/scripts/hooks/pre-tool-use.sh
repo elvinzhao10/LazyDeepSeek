@@ -24,7 +24,7 @@ except (ValueError, UnicodeDecodeError, RecursionError):
     sys.exit(2)
 if not isinstance(event, dict) or not isinstance(event.get("tool_name"), str):
     sys.exit(2)
-if event["tool_name"].lower() in ("write", "edit", "bash", "shell", "runcommand", "executecommand") and not isinstance(event.get("tool_input"), dict):
+if event["tool_name"].lower() in ("write", "edit", "apply_patch", "bash", "shell", "runcommand", "executecommand") and not isinstance(event.get("tool_input"), dict):
     sys.exit(2)
 sys.stdout.write(json.dumps(event, separators=(",", ":")))
 ' 2>/dev/null); then
@@ -64,13 +64,13 @@ tool = event.get("tool_name")
 if isinstance(tool, str):
     # dsh delivers lowercase tool names (M0 probe discovery #1).
     tool = {"write": "Write", "edit": "Edit", "bash": "Bash"}.get(tool, tool)
-if tool not in ("Write", "Edit", "Bash", "Shell", "RunCommand", "ExecuteCommand"):
+if tool not in ("Write", "Edit", "apply_patch", "Bash", "Shell", "RunCommand", "ExecuteCommand"):
     raise SystemExit(0)
 if not role:
     if os.environ.get("LAZYDEEPSEEK_RESTRICTED_RUN") == "1":
         print("deny")
     raise SystemExit(0)
-if tool in ("Bash", "Shell", "RunCommand", "ExecuteCommand"):
+if tool in ("apply_patch", "Bash", "Shell", "RunCommand", "ExecuteCommand"):
     print("deny")
     raise SystemExit(0)
 tool_input = event.get("tool_input")
@@ -124,7 +124,7 @@ SECRET_PATTERNS=(
     'secrets.yml' 'secrets.yaml' 'config/secrets'
 )
 
-if [ "$TOOL_NAME" = "Write" ] || [ "$TOOL_NAME" = "Edit" ]; then
+if [ "$TOOL_NAME" = "Write" ] || [ "$TOOL_NAME" = "Edit" ] || [ "$TOOL_NAME" = "apply_patch" ]; then
     STRUCTURED_SECRET_PATTERN=$(printf '%s' "$INPUT" | python3 -c '
 import json
 import sys
@@ -169,8 +169,32 @@ def matches(path_components, pattern):
             return True
     return False
 
-for field in ("path", "file_path", "filePath", "filename", "fileName"):
-    value = tool_input.get(field)
+if event.get("tool_name") == "apply_patch":
+    patch = tool_input.get("input")
+    lines = patch.strip().split("\n") if isinstance(patch, str) else []
+    if len(lines) >= 4 and lines[0].strip() in ("<<EOF", "<<\x27EOF\x27", "<<\"EOF\"") and lines[-1].endswith("EOF"):
+        lines = lines[1:-1]
+    if len(lines) < 2 or lines[0].strip() != "*** Begin Patch" or lines[-1].strip() != "*** End Patch":
+        raise SystemExit(2)
+    headers = ("*** Add File: ", "*** Update File: ", "*** Delete File: ")
+    paths = []
+    updating = False
+    for line in lines[1:-1]:
+        # The host trims both ends outside updates. Within an update,
+        # leading spaces identify context lines rather than headers.
+        header = line.rstrip() if updating else line.strip()
+        operation = next((item for item in headers if header.startswith(item)), None)
+        if operation:
+            paths.append(header[len(operation):].strip())
+            updating = operation == "*** Update File: "
+        elif updating and header.startswith("*** Move to: "):
+            paths.append(header[len("*** Move to: "):].strip())
+    if not paths or any(not path for path in paths):
+        raise SystemExit(2)
+else:
+    paths = [tool_input.get(field) for field in ("path", "file_path", "filePath", "filename", "fileName")]
+
+for value in paths:
     if not isinstance(value, str):
         continue
     path_components = components(value)
@@ -178,7 +202,10 @@ for field in ("path", "file_path", "filePath", "filename", "fileName"):
         if matches(path_components, pattern):
             print(pattern)
             raise SystemExit(0)
-' 2>/dev/null || true)
+' 2>/dev/null)
+    if [ $? -ne 0 ] && [ "$TOOL_NAME" = "apply_patch" ]; then
+        deny "Patch paths could not be read from the tool input."
+    fi
     if [ -n "$STRUCTURED_SECRET_PATTERN" ]; then
         deny "Access to secret-like path blocked: $STRUCTURED_SECRET_PATTERN. LazyDeepSeek secret policy denies this operation."
     fi

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "version": "1.4.1",
+  "version": "2.0.0",
   "identity": {
     "package": "lazydeepseek",
     "product": "LazyDeepSeek",
@@ -16,8 +16,8 @@
     "entry": "lib/index.mjs (prebuilt, committed; no install-time build scripts)"
   },
   "artifacts": {
-    "package.json": "a86f68b15a772b216e2755fce5fe63bbe0a0225b20611a7852fa3967e526a9bf",
-    "cordis.patch.yml": "bb22d9b3d38bf05c80984968965b266e63d8e64b42568ebbc869c65645768b62"
+    "package.json": "6f51225820b87a179dd37b256022cdc71ae23cd890b889a247531e5af5b54967",
+    "cordis.patch.yml": "036f79c25501a43185c6cec951e91e9e87ef3139518ee63a1eaf3413b3bf389c"
   },
   "payload": {
     "method": "Deterministic inventory: walk each payload root (skills, commands, agents, presets, hooks, mcp) recursively from the plugin root; reject symlinks and non-regular files; skip entries named .gitkeep, __pycache__ directories, and .pyc bytecode; include only regular files with st_nlink == 1. Record {path, sha256} per file with the POSIX path relative to plugins/lazydeepseek and sha256 over the file bytes. Append policy.files entries the same way. Sort records byte-wise (Buffer.compare) by path. file_count is the record count; inventory_sha256 is the SHA-256 of the UTF-8 JSON serialization of the sorted record array (JSON.stringify with default separators, no whitespace, insertion order = sorted path order).",
@@ -32,8 +32,8 @@
     "files": [
       ".mcp.json"
     ],
-    "file_count": 89,
-    "inventory_sha256": "f58ae15bd67aa68e8792d4d74f42aed98d29e10c409803391d98ce16ba195c16"
+    "file_count": 91,
+    "inventory_sha256": "970bfb3b63bedd2c007864cac4499daab9674e0412937aa05f75047781f9c9a0"
   },
   "default_routes": {
     "dsh": "dsh-plugin-git-sha"

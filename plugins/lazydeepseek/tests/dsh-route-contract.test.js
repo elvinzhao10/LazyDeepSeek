@@ -24,7 +24,7 @@ test('repository root is the dsh package boundary with the pinned identity', () 
   const patch = fs.readFileSync(path.join(REPOSITORY_ROOT, 'cordis.patch.yml'), 'utf8');
 
   assert.equal(pkg.name, 'lazydeepseek');
-  assert.equal(pkg.version, '1.4.1');
+  assert.equal(pkg.version, '2.0.0');
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
   assert.equal(pkg.peerDependencies['@deepseek-ai/dsh'], '0.2.1-rc.5');
   assert.equal(pkg.engines.dsh, '0.2.1-rc.5');
@@ -66,12 +66,15 @@ test('validates the route boundary and the byte-equivalent canonical payload inv
   const result = validateDshRoutes(root);
 
   // Then: identity, install id, and the full payload inventory resolve.
-  assert.equal(result.version, '1.4.1');
+  assert.equal(result.version, '2.0.0');
   assert.equal(result.install_id, 'lazydeepseek@dsh');
   assert.equal(result.plugin, 'lazydeepseek');
   assert.ok(result.payload_inventory.includes('skills/lazy-programming/SKILL.md'));
   assert.ok(result.payload_inventory.includes('mcp/run-ledger/server.sh'));
   assert.ok(result.routes.includes('dsh-plugin-tarball'));
+  const handoff = renderHandoff('dsh-plugin-git-sha', root, root, result);
+  assert.equal(handoff.expected_artifacts.dsh_peer_pin, result.dsh_peer_pin);
+  assert.ok(handoff.next_action.instruction.includes(`dsh --version reports ${result.dsh_peer_pin}.`));
 });
 
 test('validates the installed package boundary without release metadata', (t) => {
@@ -80,7 +83,7 @@ test('validates the installed package boundary without release metadata', (t) =>
   const result = validateInstalledDshPackage(REPOSITORY_ROOT);
 
   // Then: the package identity and canonical payload remain verifiable.
-  assert.equal(result.version, '1.4.1');
+  assert.equal(result.version, '2.0.0');
   assert.ok(result.payload_inventory.includes('skills/lazy-programming/SKILL.md'));
 });
 
@@ -110,7 +113,7 @@ test('publishes an exact dsh-plugin-git-sha full-plugin receipt schema', () => {
   assert.deepEqual(mcp.required, ['run-ledger', 'verification', 'status-dashboard', 'context-graph', 'code-intel', 'docs']);
   assert.equal(schema.properties.source.properties.route.const, 'dsh-plugin-git-sha');
   assert.equal(schema.properties.source.properties.manifest.const, 'package.json');
-  assert.equal(schema.properties.source.properties.version.const, '1.4.1');
+  assert.equal(schema.properties.source.properties.version.const, '2.0.0');
   assert.equal(schema.properties.type.const, 'dsh-plugin-git-sha-full-plugin');
 });
 
@@ -154,9 +157,39 @@ test('route checker validates the checked-in tree and passes', () => {
   assert.equal(report.mcp_rows, 6);
 });
 
+test('accepts exact prerelease bundles and refuses mixed SDK pins', async (t) => {
+  for (const pin of ['0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.4']) await t.test(pin, (variant) => {
+    const root = packageFixture();
+    variant.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const scripts = path.join(root, 'plugins/lazydeepseek/scripts');
+    const refresh = () => {
+      const result = spawnSync(process.execPath, [path.join(scripts, 'lazydeepseek-regenerate-route-contract.js')], { encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+    };
+    const check = () => spawnSync(process.execPath, [path.join(scripts, 'lazydeepseek-route-check.js')], { encoding: 'utf8' });
+    const manifest = path.join(root, 'package.json');
+    mutateJson(manifest, value => {
+      value.engines.dsh = pin;
+      for (const section of ['dependencies', 'peerDependencies', 'devDependencies']) {
+        for (const name of Object.keys(value[section])) value[section][name] = pin;
+      }
+    });
+    refresh();
+    const accepted = check();
+    assert.equal(accepted.status, 0, accepted.stderr);
+    assert.equal(JSON.parse(accepted.stdout).dsh_peer_pin, pin);
+
+    mutateJson(manifest, value => { value.peerDependencies['@deepseek-ai/dsh-tool-fs'] = '0.2.1-rc.5'; });
+    refresh();
+    const rejected = check();
+    assert.equal(rejected.status, 1);
+    assert.equal(JSON.parse(rejected.stderr).error, 'ROUTE_PEER_PIN');
+  });
+});
+
 test('treats fallback as generated recovery and conflicts with the default route', () => {
   // Given: the full-plugin default route and the manual recovery route.
-  const releaseRoot = '/durable/LazyDeepSeek/releases/v1.4.1-aaaaaaaaaaaa';
+  const releaseRoot = '/durable/LazyDeepSeek/releases/v2.0.0-aaaaaaaaaaaa';
   const projectRoot = '/project';
   const routeInfo = validateDshRoutes(REPOSITORY_ROOT);
 
