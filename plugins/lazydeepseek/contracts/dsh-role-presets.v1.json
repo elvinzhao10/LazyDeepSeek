@@ -18,7 +18,7 @@
         "bash",
         "job_output"
       ],
-      "personaSha256": "abbd34b6b538426613766eac7a5766722ebfa181448a75863bcbeee305c99f33",
+      "personaSha256": "67f273a0f36b4b1214fff1305085ec8aee8d931fd6468b9be4605f0324c4d911",
       "maxDepth": 2
     },
     {
@@ -28,7 +28,7 @@
         "bash",
         "job_output"
       ],
-      "personaSha256": "a5d99efadcc4c8c016562a540dd49b796ec19fa5f7303ca3bc19ae630dc2969c",
+      "personaSha256": "72cedeaa96da3a67f8bfcc422ddefa53b7133049bf87d970af6d7595ec13514e",
       "maxDepth": 2
     },
     {
@@ -50,8 +50,10 @@
         "write",
         "todo_write"
       ],
-      "allowWhenPatchAvailable": ["apply_patch"],
-      "personaSha256": "e52a8f44693823f64ea0ee993533b19349205e673b379383d53363d736812481",
+      "allowWhenPatchAvailable": [
+        "apply_patch"
+      ],
+      "personaSha256": "1eac60ff9fc2b82a9c5e3cabddf496cd3b83461f5f5ea378c8e6394902908363",
       "maxDepth": 2
     },
     {
@@ -105,7 +107,7 @@
         "create_goal",
         "update_goal"
       ],
-      "personaSha256": "37bac500f6b1ec3f39c248e203e73b8dafcb1d5254e75a197d634c7069c7b8fb",
+      "personaSha256": "961ebd69452833456606d33cc1f0027e53cf0f991458d05f685a270cfc3734e8",
       "maxDepth": 2
     },
     {
@@ -127,7 +129,7 @@
         "bash",
         "todo_write"
       ],
-      "personaSha256": "44c96f3852330fe2b0525100d0d4156f6b9516062cf08131a7744b7d90666561",
+      "personaSha256": "447110a5b2d1d73201d98304318d062a95e076ed4a9d82397e2195829aaaeeab",
       "maxDepth": 2
     },
     {
@@ -137,7 +139,7 @@
         "bash",
         "job_output"
       ],
-      "personaSha256": "05e31e5badf57945e6b6d7817e06e3dd71eaa58ffd9de820eb95cf3171f16ff0",
+      "personaSha256": "eb8a30d6379d61b5ff53abb085dae8a10745d16685a91276967e846e4f96b1c5",
       "maxDepth": 2
     },
     {
@@ -147,7 +149,7 @@
         "bash",
         "job_output"
       ],
-      "personaSha256": "18c0aec0c71d765fe881f3a762caa98cf26f1d457d8a010eac4657d1027b6800",
+      "personaSha256": "9fdbc247835759ee98d11d800a6c91818e187c91814d3ac5cb179793289141c3",
       "maxDepth": 2
     },
     {
@@ -158,7 +160,7 @@
         "write",
         "job_output"
       ],
-      "personaSha256": "a679bcdd033a243b1bc09639fcaf4be2744dde82041370bba8f64c3eb617d222",
+      "personaSha256": "16b060f9d6d4998c1c770d4526b996c6ca7c63e0464da4a91b16a8b3f7d0df59",
       "maxDepth": 2
     }
   ]
