@@ -1,6 +1,6 @@
 # Package delivery
 
-## 2.0.0 installation and upgrade checklist
+## 2.0.1 installation and upgrade checklist
 
 [Host versions and observed compatibility](reference/host-status-2.0.0.md).
 
@@ -12,21 +12,21 @@
 
 ### Install the versioned archive
 
-The [v2.0.0 release page](https://github.com/elvinzhao10/LazyDeepSeek/releases/tag/v2.0.0) provides immutable assets once published. Download `SHA256SUMS` and the matching native plugin tarball listed below. The primary `lazydeepseek-v2.0.0.tar.gz` is the source archive. Verify the archive entry in `SHA256SUMS` before extracting or installing. The commands below use the local host installation path; keep the extracted directory or package prefix while referenced. Use a disposable workspace/profile for initial acceptance. The durable GitHub-pinned lifecycle is described separately below.
+The [v2.0.1 release page](https://github.com/elvinzhao10/LazyDeepSeek/releases/tag/v2.0.1) provides immutable assets once published. Download `SHA256SUMS` and the matching native plugin tarball listed below. The primary `lazydeepseek-v2.0.1.tar.gz` is the source archive. Verify the archive entry in `SHA256SUMS` before extracting or installing. The commands below use the local host installation path; keep the extracted directory or package prefix while referenced. Use a disposable workspace/profile for initial acceptance. The durable GitHub-pinned lifecycle is described separately below.
 
 Select the archive whose DeepSeek Harness peer matches your installed runtime:
 
 | Harness runtime | Plugin tarball |
 | --- | --- |
-| Managed 0.2.1-rc.5 | `lazydeepseek-2.0.0-dsh-0.2.1-rc.5.tgz` |
-| 0.3.0-rc.1 | `lazydeepseek-2.0.0-dsh-0.3.0-rc.1.tgz` |
-| 0.3.0-rc.2 | `lazydeepseek-2.0.0-dsh-0.3.0-rc.2.tgz` |
-| 0.3.0-rc.4 | `lazydeepseek-2.0.0-dsh-0.3.0-rc.4.tgz` |
+| Managed 0.2.1-rc.5 | `lazydeepseek-2.0.1-dsh-0.2.1-rc.5.tgz` |
+| Historical 0.3.0-rc.1 (v2.0.0 release) | `lazydeepseek-2.0.0-dsh-0.3.0-rc.1.tgz` |
+| Historical 0.3.0-rc.2 (v2.0.0 release) | `lazydeepseek-2.0.0-dsh-0.3.0-rc.2.tgz` |
+| Historical 0.3.0-rc.4 (v2.0.0 release) | `lazydeepseek-2.0.0-dsh-0.3.0-rc.4.tgz` |
 
-For rc.4 use Node.js 24.22.3 or a compatible newer version per the SDK requirement. Use a disposable profile and verify the package list:
+The preview archives remain available from the [v2.0.0 release](https://github.com/elvinzhao10/LazyDeepSeek/releases/tag/v2.0.0), with that release’s checksums. For rc.4 use Node.js 24.22.3 or a compatible newer version per the SDK requirement. Use a disposable profile and verify the package list:
 
 ```sh
-dsh plugin --profile acceptance add "/absolute/path/to/matching-lazydeepseek-2.0.0.tgz" --ignore-scripts
+dsh plugin --profile acceptance add "/absolute/path/to/matching-lazydeepseek-2.0.1.tgz" --ignore-scripts
 dsh plugin --profile acceptance list --depth 0
 ```
 
@@ -61,7 +61,7 @@ only a selection record; it does not prove a workflow loaded or dispatched.
 
 ## Durable lifecycle
 
-After the official tag is published, select `https://github.com/elvinzhao10/LazyDeepSeek/tree/v2.0.0` as the verified source revision for onboarding or update. Preserve the previous version and its receipts. Use the matching native host route. The local archive procedure above does not create a durable source lifecycle receipt.
+After the official tag is published, select `https://github.com/elvinzhao10/LazyDeepSeek/tree/v2.0.1` as the verified source revision for onboarding or update. Preserve the previous version and its receipts. Use the matching native host route. The local archive procedure above does not create a durable source lifecycle receipt.
 
 Prerequisites are **Node.js LTS 24 (recommended) or 22 (supported alternative)**
 and **Git**. SDK 0.3.0-rc.4 specifically requires Node.js `^24.22.3 || >=26.13.1`; the managed lifecycle also accepts Node.js LTS 20 for compatibility (the

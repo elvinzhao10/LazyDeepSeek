@@ -1,6 +1,6 @@
 # Technical architecture guide
 
-## Start here for 2.0.0
+## Start here for 2.0.1
 
 [Host versions and observed compatibility](reference/host-status-2.0.0.md).
 

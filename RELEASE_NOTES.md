@@ -1,4 +1,4 @@
-# LazyDeepSeek v2.0.0
+# LazyDeepSeek v2.0.1
 
 [2.0 professional-work evaluation](docs/reference/evaluation-2.0.0.md) covers the post-release matched hosted benchmark and iterative delivery results.
 
@@ -11,6 +11,9 @@ The first generation established persistent plans and verification for coding. T
 The native host controls model choice, scheduling, permissions, peer communication and sessions. LazySeries supplies the project record, bounded visualization formats, routing guidance and evidence semantics across the six integrations.
 
 ## Eval-driven fixes
+
+- Synchronize native role personas and integrity pins with the source agent definitions.
+- Retain the audited managed rc.5 dependency updates and validate native composition and installation before publication.
 
 - Focused Canvas with responsive widget groups, category filtering, interactive chart periods, sortable comparisons and source-backed decisions.
 - Native visualization tool publishes one titled widget through the shared revision-checked project command, with automatic source binding checks and compact save receipts. Host-specific scheduling and handoffs share one coordination guide.

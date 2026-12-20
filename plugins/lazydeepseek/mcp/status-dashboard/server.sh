@@ -154,7 +154,7 @@ fi
 case "$METHOD" in
   ping) reply '{}' ;;
   initialize)
-    reply '{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"status-dashboard","version":"2.0.0"}}'
+    reply '{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"status-dashboard","version":"2.0.1"}}'
     ;;
   tools/list)
     reply '{"tools":[

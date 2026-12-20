@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.0.1] — Patch release
+
+- Synchronize native role personas, scope contracts and route digest pins.
+- Retain the audited managed runtime dependency fixes and verify native installation.
+
 ## [2.0.0] — Release candidate
 
 - Visual project workspace for engineering, research and operations.

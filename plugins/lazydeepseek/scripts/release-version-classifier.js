@@ -3,8 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const RELEASE_VERSION = '2.0.0';
-const PREVIOUS_VERSION = '1.4.2';
+const RELEASE_VERSION = '2.0.1';
+const PREVIOUS_VERSION = '2.0.0';
 const VERSION_JSON_PATHS = [
   ["plugins/lazydeepseek/contracts/lazydeepseek-machine-status.v2.schema.json", ["properties", "version", "const"]],
   ['package.json', ['version']],
