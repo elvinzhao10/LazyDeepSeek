@@ -109,8 +109,9 @@ echo ""
 expect_stdout "SessionStart" "session-start.sh" "SessionStart.json" \
     'additionalContext.*(SESSIONSTART_READINESS|LazyDeepSeek)' 0
 
-# 2. UserPromptSubmit — plain prompt without keywords or adaptive machinery output: silent.
-expect_stdout "UserPromptSubmit (plain)" "user-prompt-submit.sh" "UserPromptSubmit.json" "-" 0
+# 2. UserPromptSubmit — a plain prompt receives the compact direct-route advisory.
+expect_stdout "UserPromptSubmit (plain)" "user-prompt-submit.sh" "UserPromptSubmit.json" \
+    'additionalContext.*Adaptive intake directive.*mode.*direct' 0
 
 # 3. UserPromptSubmit — command keyword routes to the explicit entry command.
 KW_PAYLOAD='{"session_id":"'"$SESSION_ID"'","cwd":"'"$CWD"'","hook_event_name":"UserPromptSubmit","prompt":"run ultrawork on the auth flow"}'
