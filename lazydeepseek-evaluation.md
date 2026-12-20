@@ -1,5 +1,7 @@
 # LazyDeepSeek verification evidence
 
+[2.0 professional-work evaluation](docs/reference/evaluation-2.0.0.md) covers the post-release matched hosted benchmark and iterative delivery results.
+
 This document records public, present-tense evidence for the LazyDeepSeek package.
 It is not evidence that a specific DeepSeek Harness session has loaded the
 plugin. Automated package checks run in CI on Ubuntu and macOS; host readiness
